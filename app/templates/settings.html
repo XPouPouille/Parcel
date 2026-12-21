@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Parcel - Réglages</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <header>
+        <h1>⚙️ Réglages</h1>
+        <a href="/">← Retour</a>
+    </header>
+
+    {% if message %}
+    <p class="message">{{ message }}</p>
+    {% endif %}
+
+    <section>
+        <h2>Compte 17track.net</h2>
+        <p class="muted">Compte gratuit classique (pas de clé API payante). Mot de passe de 16 caractères maximum.</p>
+        <form method="post" action="/settings" class="settings-form">
+            <label>Identifiant (email)
+                <input type="email" name="seventeentrack_email" value="{{ seventeentrack_email }}" placeholder="vous@exemple.com">
+            </label>
+            <label>Mot de passe
+                <input type="password" name="seventeentrack_password" maxlength="16"
+                       placeholder="{{ '••••••••' if has_password else 'non configuré' }} — laisser vide pour ne pas changer">
+            </label>
+
+            <h2>Bot Telegram</h2>
+            <p class="muted">Token obtenu auprès de <a href="https://t.me/BotFather" target="_blank" rel="noopener">@BotFather</a>.</p>
+            <label>Token du bot
+                <input type="password" name="telegram_bot_token"
+                       placeholder="{{ '••••••••' if has_telegram_token else 'non configuré' }} — laisser vide pour ne pas changer">
+            </label>
+            <label>Chat ID
+                <input type="text" name="telegram_chat_id" value="{{ telegram_chat_id }}" placeholder="ex : 123456789">
+            </label>
+
+            <h2>Fréquence de vérification</h2>
+            <label>Intervalle (en minutes)
+                <input type="number" name="poll_interval_minutes" value="{{ poll_interval_minutes }}" min="1" required>
+            </label>
+
+            <button type="submit">Enregistrer</button>
+        </form>
+    </section>
+</body>
+</html>

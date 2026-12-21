@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Parcel - Suivi de colis</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <header>
+        <h1>📦 Parcel</h1>
+        <form method="post" action="/poll-now" class="inline-form">
+            <button type="submit">Vérifier maintenant</button>
+        </form>
+        <span class="muted">Vérification automatique toutes les {{ poll_interval }} minutes</span>
+        <a href="/settings" class="settings-link">⚙️ Réglages</a>
+    </header>
+
+    {% if message %}
+    <p class="message">{{ message }}</p>
+    {% endif %}
+
+    <section>
+        <h2>Ajouter un colis</h2>
+        <form method="post" action="/packages/add" class="add-form">
+            <input type="text" name="tracking_number" placeholder="Numéro de suivi" required>
+            <input type="text" name="friendly_name" placeholder="Nom (optionnel)">
+            <input type="number" name="carrier" placeholder="Code transporteur 17track (optionnel)">
+            <button type="submit">Ajouter</button>
+        </form>
+    </section>
+
+    <section>
+        <h2>Colis suivis ({{ packages|length }})</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Nom</th>
+                    <th>Suivi</th>
+                    <th>Statut</th>
+                    <th>Détail</th>
+                    <th>Dernière vérification</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in packages %}
+                <tr>
+                    <td>{{ p.friendly_name or p.tracking_number }}</td>
+                    <td>{{ p.tracking_number }}</td>
+                    <td><span class="status">{{ p.status }}</span></td>
+                    <td>{{ p.info_text or "" }}</td>
+                    <td>{{ p.last_checked_at or "" }}</td>
+                    <td>
+                        <form method="post" action="/packages/{{ p.tracking_number }}/archive" class="inline-form">
+                            <button type="submit">Archiver</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6">Aucun colis suivi pour le moment.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </section>
+</body>
+</html>

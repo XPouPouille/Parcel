@@ -1,199 +1,48 @@
-# 📦 Parcel Tracker
+# Parcel
 
-Application de suivi de colis multi-transporteurs, auto-hébergée, avec notifications Telegram.
+Version 1.0.0
 
-**Fonctionnalités :**
-- Ajout d'un numéro de suivi → détection automatique du transporteur
-- Sélection manuelle du transporteur dans une liste
-- Code postal obligatoire pour Mondial Relay
-- Onglet **En cours** / onglet **Terminé**
-- Vérification automatique configurable (par défaut toutes les heures)
-- Notifications Telegram à chaque changement de statut
-- Intégration Traefik (HTTPS automatique via Let's Encrypt)
-- Thème clair / sombre
+Suivi de colis auto-hébergé : interroge périodiquement un compte [17track.net](https://www.17track.net) (compte gratuit classique, pas de clé API payante) via la librairie non-officielle [`pyseventeentrack`](https://github.com/shaiu/pyseventeentrack), affiche une interface web, et notifie sur Telegram à chaque changement de statut.
 
----
+⚠️ Cette approche repose sur une API non officielle de 17track.net : elle peut casser sans préavis (voir les pannes signalées côté intégration Home Assistant). À considérer comme un outil perso, pas une solution garantie.
 
-## Prérequis
-
-- Docker + Docker Compose installés
-- Traefik déployé avec le réseau externe `frontend`
-- Un nom de domaine pointant vers votre serveur
-- Un bot Telegram créé via [@BotFather](https://t.me/BotFather)
-
----
-
-## Transporteurs supportés
-
-| Transporteur | Intégration | Clé requise |
-|---|---|---|
-| La Poste / Colissimo / Chronopost | API officielle | `LAPOSTE_API_KEY` — gratuit sur [developer.laposte.fr](https://developer.laposte.fr) |
-| DHL + Deutsche Post | API officielle | `DHL_API_KEY` — gratuit sur [developer.dhl.com](https://developer.dhl.com) |
-| UPS | API OAuth2 | `UPS_CLIENT_ID` + `UPS_CLIENT_SECRET` — gratuit sur [developer.ups.com](https://developer.ups.com) |
-| FedEx + TNT | API OAuth2 | `FEDEX_CLIENT_ID` + `FEDEX_CLIENT_SECRET` — gratuit sur [developer.fedex.com](https://developer.fedex.com) |
-| USPS | API Web Tools | `USPS_USER_ID` — gratuit sur [registration.shippingapis.com](https://registration.shippingapis.com) |
-| PostNL | API officielle | `POSTNL_API_KEY` — gratuit sur [developer.postnl.nl](https://developer.postnl.nl) |
-| GLS | Endpoint public | Aucune clé |
-| DPD | Endpoint public | Aucune clé |
-| Mondial Relay | API SOAP officielle | `MONDIALRELAY_ENSEIGNE` + `MONDIALRELAY_PRIVATE_KEY` *(compte marchand requis)* + code postal destinataire |
-| Colis Privé, Royal Mail, Hermes… | Lien vers site officiel | — |
-
----
-
-## Installation
-
-### 1. Cloner le dépôt
+## Configuration
 
 ```bash
-sudo git clone https://github.com/XPouPouille/Parcel.git
-cd Parcel
+cp .env.example .env
 ```
 
-### 2. Créer et remplir le fichier `.env`
+Tout ce qui suit peut être mis dans `.env` avant le premier lancement, soit — plus simple — laissé vide et configuré après coup depuis la page **Réglages** de l'interface web (icône ⚙️ en haut à droite) :
+
+- Identifiant / mot de passe d'un compte 17track.net classique (créez-en un gratuitement sur leur site). **Le mot de passe doit faire 16 caractères maximum**, sinon la connexion échoue avec cette API.
+- Token d'un bot créé via [@BotFather](https://t.me/BotFather).
+- Chat ID destinataire (le vôtre via [@userinfobot](https://t.me/userinfobot), ou celui d'un groupe).
+- Fréquence de vérification automatique, en minutes (`POLL_INTERVAL_MINUTES`, 30 par défaut).
+
+Ces valeurs sont stockées en base (`./data/parcel.db`) et prises en compte immédiatement, sans redémarrer le conteneur. Dans le formulaire, un champ laissé vide conserve la valeur déjà enregistrée (les mots de passe/tokens ne sont jamais réaffichés en clair).
+
+`TRAEFIK_HOST` et `TRAEFIK_NETWORK` ne concernent que l'intégration Traefik (voir plus bas).
+
+## Lancer
 
 ```bash
-sudo cp .env.example .env
-sudo nano .env
+docker compose up -d --build
 ```
 
-Variables à renseigner :
+Aucun port n'est publié directement : l'accès se fait uniquement via Traefik (voir ci-dessous).
 
-```env
-# Domaine Traefik (sans https://)
-APP_DOMAIN=parcel.votre-domaine.com
+### Derrière Traefik
 
-# URL complète (pour les liens dans les notifications Telegram)
-APP_URL=https://parcel.votre-domaine.com
+Le service est exposé exclusivement via Traefik, en HTTPS (`entrypoints=websecure`, `certresolver=letsencrypt`) sur `https://${TRAEFIK_HOST}` (à définir dans `.env`, voir `.env.example`). Pré-requis :
 
-PORT=3000
+1. Un réseau Docker externe sur lequel tourne Traefik (`frontend` par défaut dans `.env.example` ; déjà existant si Traefik sert d'autres services, sinon `docker network create frontend`) ; son nom va dans `TRAEFIK_NETWORK`.
+2. Un resolver Let's Encrypt nommé `letsencrypt` dans la config Traefik (sinon adapter `traefik.http.routers.parcel.tls.certresolver` dans `docker-compose.yml`).
 
-# ── Telegram ──────────────────────────────────────────
-TELEGRAM_BOT_TOKEN=123456789:ABCDefGhIJKlmNoPQRsTUVwxyZ
-TELEGRAM_CHAT_ID=123456789
+## Fonctionnement
 
-# ── APIs transporteurs (laisser vide = désactivé) ─────
-LAPOSTE_API_KEY=
-DHL_API_KEY=
-UPS_CLIENT_ID=
-UPS_CLIENT_SECRET=
-FEDEX_CLIENT_ID=
-FEDEX_CLIENT_SECRET=
-USPS_USER_ID=
-POSTNL_API_KEY=
-```
+- Ajoutez un colis (numéro de suivi + nom optionnel) depuis la GUI : il est enregistré sur votre compte 17track puis suivi automatiquement.
+- Le service interroge 17track à la fréquence configurée, compare le statut à la dernière valeur connue, et envoie un message Telegram si le statut ou le détail a changé.
+- Le bouton "Vérifier maintenant" force une vérification immédiate.
+- "Archiver" retire un colis du suivi (côté 17track et localement) sans le supprimer de l'historique.
 
-#### Obtenir le `TELEGRAM_CHAT_ID`
-
-1. Déployer le stack une première fois
-2. Ouvrir Telegram, chercher votre bot et envoyer `/start`
-3. Le bot répond avec l'ID de votre chat
-4. Renseigner cet ID dans `.env`, puis redémarrer :
-   ```bash
-   sudo docker compose -p Parcel restart
-   ```
-
-### 3. Déployer le stack "Parcel"
-
-```bash
-sudo docker compose -p Parcel up -d --build
-```
-
-L'application est accessible sur `https://parcel.votre-domaine.com`.
-
----
-
-## Mise à jour
-
-```bash
-# Récupérer la dernière version
-sudo git pull
-
-# Reconstruire et redémarrer le stack
-sudo docker compose -p Parcel up -d --build
-
-# (optionnel) Supprimer les images inutilisées
-sudo docker image prune -f
-```
-
----
-
-## Commandes utiles
-
-```bash
-# Voir les logs en temps réel
-sudo docker logs -f parcel-tracker
-
-# Arrêter le stack
-sudo docker compose -p Parcel down
-
-# Arrêter et supprimer les données (⚠ irréversible)
-sudo docker compose -p Parcel down -v
-
-# Redémarrer sans rebuild
-sudo docker compose -p Parcel restart
-
-# Vérifier l'état du container
-sudo docker ps | grep parcel
-```
-
----
-
-## API REST
-
-| Méthode | Route | Description |
-|---|---|---|
-| `GET` | `/api/packages` | Liste tous les colis |
-| `POST` | `/api/packages` | Ajouter un colis `{ tracking_number, label?, carrier_code?, postal_code? }` |
-| `GET` | `/api/packages/:id` | Détail d'un colis |
-| `PATCH` | `/api/packages/:id` | Modifier le libellé `{ label }` |
-| `POST` | `/api/packages/:id/refresh` | Forcer la mise à jour d'un colis |
-| `POST` | `/api/refresh` | Forcer la mise à jour de tous les colis |
-| `DELETE` | `/api/packages/:id` | Supprimer un colis |
-| `GET` | `/api/carriers` | Liste des transporteurs et état de configuration |
-| `GET` | `/api/config` | Configuration actuelle (intervalle de vérification) |
-| `PUT` | `/api/config` | Modifier la configuration `{ check_interval_minutes }` |
-| `GET` | `/api/status` | Statistiques et état du service |
-
----
-
-## Commandes Telegram
-
-| Commande | Description |
-|---|---|
-| `/start` | Affiche l'ID du chat (pour configurer `TELEGRAM_CHAT_ID`) |
-| `/colis` | Liste les colis en cours avec leur statut |
-| `/aide` | Affiche l'aide |
-
----
-
-## Structure
-
-```
-Parcel/
-├── Dockerfile
-├── docker-compose.yml
-├── .env.example
-├── package.json
-├── src/
-│   ├── server.js          ← API Express
-│   ├── database.js        ← SQLite
-│   ├── tracker.js         ← Routeur transporteurs
-│   ├── telegram.js        ← Bot Telegram
-│   ├── scheduler.js       ← Vérification automatique
-│   └── carriers/
-│       ├── index.js       ← Détection auto + routing
-│       ├── laposte.js     ← La Poste / Colissimo / Chronopost
-│       ├── dhl.js         ← DHL / Deutsche Post
-│       ├── ups.js         ← UPS
-│       ├── fedex.js       ← FedEx / TNT
-│       ├── usps.js        ← USPS
-│       ├── postnl.js      ← PostNL
-│       ├── gls.js         ← GLS (sans clé)
-│       ├── dpd.js         ← DPD (sans clé)
-│       ├── mondialrelay.js← Mondial Relay (code postal requis)
-│       └── generic.js     ← Autres (lien officiel)
-└── public/
-    ├── index.html
-    ├── css/style.css
-    └── js/app.js
-```
+Les données (SQLite) sont persistées dans `./data/`.
