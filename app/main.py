@@ -2,7 +2,7 @@ import asyncio
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Form, Request
+from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -16,6 +16,7 @@ from .poller import (
     reset_client,
     run_forever,
 )
+from .telegram import send_test_message
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 logger = logging.getLogger("parcel.main")
@@ -82,6 +83,22 @@ async def archive_package(tracking_number: str):
     return RedirectResponse(url=f"/?message={msg}", status_code=303)
 
 
+@app.get("/packages/{tracking_number}/history")
+def package_history(request: Request, tracking_number: str):
+    package = db.get_package(tracking_number)
+    if package is None:
+        raise HTTPException(status_code=404, detail="Colis introuvable.")
+    history = db.get_history(tracking_number)
+    return templates.TemplateResponse(
+        "history.html",
+        {
+            "request": request,
+            "package": package,
+            "history": history,
+        },
+    )
+
+
 @app.post("/poll-now")
 async def poll_now():
     try:
@@ -143,6 +160,13 @@ async def save_settings(
         await reset_client()
     notify_settings_changed()
     return RedirectResponse(url="/settings?message=Paramètres enregistrés.", status_code=303)
+
+
+@app.post("/settings/test-telegram")
+async def test_telegram():
+    ok, detail = await send_test_message()
+    prefix = "Test Telegram réussi : " if ok else "Test Telegram échoué : "
+    return RedirectResponse(url=f"/settings?message={prefix}{detail}", status_code=303)
 
 
 @app.get("/healthz")

@@ -130,6 +130,19 @@ def add_history(
         )
 
 
+def get_history(tracking_number: str) -> list[dict]:
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT * FROM history
+            WHERE tracking_number = ?
+            ORDER BY recorded_at DESC, id DESC
+            """,
+            (tracking_number,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+
 def mark_archived(tracking_number: str) -> None:
     with _connect() as conn:
         conn.execute(

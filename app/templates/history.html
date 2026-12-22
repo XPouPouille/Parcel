@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Parcel - Historique</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <header>
+        <h1>📦 Historique du colis</h1>
+        <a href="/">← Retour</a>
+    </header>
+
+    <section>
+        <h2>{{ package.friendly_name or package.tracking_number }}</h2>
+        <p class="muted">Suivi : {{ package.tracking_number }} — Statut actuel : <span class="status">{{ package.status or "?" }}</span></p>
+    </section>
+
+    <section>
+        <h2>Mouvements ({{ history|length }})</h2>
+        <ul class="history-list">
+            {% for h in history %}
+            <li>
+                <span class="history-date">{{ h.event_at or h.recorded_at }}</span>
+                <strong>{{ h.status or "?" }}</strong>
+                {% if h.info_text %} — {{ h.info_text }}{% endif %}
+                {% if h.location %} ({{ h.location }}){% endif %}
+            </li>
+            {% else %}
+            <li>Aucun mouvement enregistré pour ce colis.</li>
+            {% endfor %}
+        </ul>
+    </section>
+</body>
+</html>

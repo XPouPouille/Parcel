@@ -51,6 +51,44 @@ section {
     display: inline;
 }
 
+.button-link {
+    display: inline-block;
+    padding: 0.4rem 0.8rem;
+    border-radius: 6px;
+    background: #e5e7eb;
+    color: #1a1a1a;
+    text-decoration: none;
+    margin-right: 0.4rem;
+}
+
+.button-link:hover {
+    background: #d1d5db;
+}
+
+.history-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    background: white;
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.history-list li {
+    padding: 0.6rem 0.9rem;
+    border-bottom: 1px solid #eee;
+}
+
+.history-list li:last-child {
+    border-bottom: none;
+}
+
+.history-date {
+    display: block;
+    font-size: 0.8rem;
+    color: #666;
+}
+
 .settings-link {
     margin-left: auto;
     color: #2563eb;

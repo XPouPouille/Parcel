@@ -52,6 +52,7 @@
                     <td>{{ p.info_text or "" }}</td>
                     <td>{{ p.last_checked_at or "" }}</td>
                     <td>
+                        <a href="/packages/{{ p.tracking_number }}/history" class="button-link">Historique</a>
                         <form method="post" action="/packages/{{ p.tracking_number }}/archive" class="inline-form">
                             <button type="submit">Archiver</button>
                         </form>
